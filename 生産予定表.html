@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>生産予定表</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Meiryo UI', 'MS PGothic', sans-serif; padding: 10px; background: #f5f5f5; }
+h1 { text-align: center; margin-bottom: 10px; font-size: 18px; }
+#titleInput { font-size: 18px; font-weight: bold; text-align: center; width: 100%; border: 1px solid transparent; padding: 4px 8px; font-family: inherit; outline: none; background: transparent; }
+#titleInput:hover { border-color: #ddd; }
+#titleInput:focus { border-color: #0d6efd; background: #fff; }
+.settings { text-align: center; margin-bottom: 10px; padding: 10px; background: #fff4f4; border: 1px solid #ccc; display: inline-block; margin-left: auto; margin-right: auto; width: 100%; }
+.settings-inner { display: flex; justify-content: center; align-items: center; gap: 12px; flex-wrap: wrap; }
+.settings label { font-size: 13px; font-weight: bold; }
+.settings input { padding: 4px 8px; font-size: 13px; width: 120px; }
+.batch-edit { text-align: center; margin-bottom: 10px; padding: 10px; background: #fff4ff; border: 1px solid #ccc; }
+.batch-edit select { padding: 4px 8px; font-size: 13px; }
+.unit-weight-block { text-align: center; margin-bottom: 10px; padding: 10px; background: #f4fff4; border: 1px solid #ccc; }
+.controls { text-align: center; margin-bottom: 10px; }
+.controls button { padding: 6px 16px; margin: 0 4px; cursor: pointer; font-size: 13px; }
+.btn-start { background: #198754; color: #fff; border: none; padding: 6px 20px; font-size: 13px; cursor: pointer; font-weight: bold; min-width: 120px; }
+.btn-start:hover { background: #157347; }
+.btn-export { background: #dc3545; color: #fff; border: none; padding: 6px 16px; font-size: 13px; cursor: pointer; min-width: 120px; font-weight: bold; }
+.btn-export:hover { background: #c82333; }
+.btn-import { background: #0d6efd; color: #fff; border: none; padding: 6px 16px; font-size: 13px; cursor: pointer; min-width: 120px; font-weight: bold; }
+.btn-import:hover { background: #0b5ed7; }
+.table-wrapper { overflow-x: auto; border: 1px solid #ccc; background: #fff; }
+table { border-collapse: collapse; white-space: nowrap; }
+th, td { border: none; padding: 0; font-size: 11px; text-align: center; min-width: 56px; height: 24px; }
+th { background: #e0e0e0; font-weight: bold; position: sticky; top: 0; z-index: 2; border-bottom: 1px solid #ccc; }
+th:first-child, td:first-child { position: sticky; left: 0; z-index: 3; background: #e8e8e8; font-weight: bold; min-width: 80px; border-right: 1px solid #ccc; }
+th:first-child { z-index: 4; }
+.row-label { font-weight: bold; padding: 0 4px; }
+.weekend { background: #fff3cd; }
+.holiday { background: #f8d7da; }
+td input { width: 100%; height: 100%; border: 1px solid #ddd; text-align: center; font-size: 11px; font-family: 'Consolas', 'MS PGothic', monospace; background: #fff; padding: 0 2px; box-sizing: border-box; outline: none; -moz-appearance: textfield; }
+td input::-webkit-outer-spin-button, td input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+td input:focus { border-color: #0d6efd; background: #e8f0fe; }
+td input.input-shipment { color: #d4a017; font-weight: bold; }
+td input.input-production { color: #198754; }
+td input.input-inventory { color: #000; }
+td input.input-material { color: #6f42c1; }
+td input.input-material-in { color: #d4a017; font-weight: bold; }
+td input.input-warn { color: red !important; font-weight: bold; }
+.summary { margin-top: 10px; margin-bottom: 10px; padding: 8px; background: #fff; border: 1px solid #ccc; font-size: 12px; }
+.charts-container { display: flex; gap: 10px; margin-top: 10px; }
+.chart-wrapper { flex: 1; padding: 10px; background: #fff; border: 1px solid #ccc; text-align: center; }
+.chart-wrapper canvas { max-width: 100%; }
+</style>
+</head>
+<body>
+<h1><input type="text" id="titleInput" value="生産予定表"></h1>
+<div class="table-wrapper">
+<table id="sched"></table>
+</div>
+<div class="charts-container">
+<div class="chart-wrapper">
+<div style="font-size:13px;font-weight:bold;margin-bottom:4px;">在庫数</div>
+<canvas id="chartInv" height="200"></canvas>
+</div>
+<div class="chart-wrapper">
+<div style="font-size:13px;font-weight:bold;margin-bottom:4px;">材料在庫数量</div>
+<canvas id="chartMat" height="200"></canvas>
+</div>
+</div>
+<div class="summary" id="summary"></div>
+<div class="settings">
+<div class="settings-inner">
+<label>開始日: <input type="date" id="setStartDate" onchange="autoSetEndDate()"></label>
+<label>終了日: <input type="date" id="setEndDate"></label>
+<label>開始在庫数: <input type="number" id="setProdInv" value="0" min="0" step="1" oninput="initialCumProd=parseInt(this.value)||0;render();"> 個</label>
+<label>開始材料在庫: <input type="number" id="setMatInv" value="0" min="0" step="0.1" oninput="initialMaterialInv=parseFloat(this.value)||0;render();"> kg</label>
+<button class="btn-start" onclick="startCalendar()">カレンダー設定</button>
+</div>
+<div class="settings-inner" style="margin-top:6px;">
+<label style="font-size:12px;display:inline-flex;align-items:center;gap:0;"><input type="checkbox" id="overwriteData">既存データ（納入数・生産数・材料入荷数量）を上書き</label>
+</div>
+</div>
+<div class="batch-edit">
+<div class="settings-inner">
+<label>期間開始: <input type="date" id="batchStart"></label>
+<label>期間終了: <input type="date" id="batchEnd"></label>
+<button class="btn-start" onclick="applyBatchShipment()" style="background:#0d6efd;">納入数一括変更</button>
+<button class="btn-start" onclick="deleteBatchShipment()" style="background:#dc3545;">納入数一括削除</button>
+<button class="btn-start" onclick="applyBatch()">生産数一括変更</button>
+<button class="btn-start" onclick="deleteBatchProduction()" style="background:#dc3545;">生産数一括削除</button>
+</div>
+</div>
+<div class="batch-edit" style="background:#f4f9ff;">
+<div class="settings-inner">
+<label>納入数: <input type="number" id="batchShipment" value="0" min="0" step="1"> 個</label>
+<label>土日:
+<select id="batchWeekendShipment">
+<option value="stop">土日停止</option>
+<option value="sat">土曜日納入</option>
+<option value="both">土日納入</option>
+</select>
+</label>
+</div>
+</div>
+<div class="batch-edit" style="background:#f4f9ff;">
+<div class="settings-inner">
+<label>生産数: <input type="number" id="batchProd" value="0" min="0" step="1"> 個</label>
+<label>土日:
+<select id="batchWeekend">
+<option value="stop">土日停止</option>
+<option value="sat">土曜日生産</option>
+<option value="both">土日生産</option>
+</select>
+</label>
+<label style="display:inline-flex;align-items:center;gap:2px;"><input type="checkbox" id="shiftProd" checked>シフト</label>
+</div>
+</div>
+<div class="unit-weight-block">
+<div class="settings-inner">
+<label>製品の単重: <input type="number" id="unitWeight" value="1" min="0" step="0.1" oninput="checkUnitWeight();render()"> g</label>
+</div>
+</div>
+<div class="controls">
+<button class="btn-import" onclick="importData()">データ読み込み</button>
+<button class="btn-export" onclick="exportData()">データ書き込み</button>
+<button class="btn-import" onclick="exportExcel()">表示用HTML出力</button>
+<button class="btn-start" onclick="selectWorkDir()" id="btnWorkDir">作業フォルダ選択</button>
+<span id="workDirLabel" style="font-size:12px;margin-left:8px;color:#666;"></span>
+<span id="saveStatus" style="font-size:11px;margin-left:12px;color:#dc3545;"></span>
+</div>
+
+<script>
+const DAILY_PROD = 3400;
+function getMaterialPerUnit() { return (parseFloat(document.getElementById('unitWeight').value) || 1) / 1000; }
+
+function checkUnitWeight() {
+  const v = parseFloat(document.getElementById('unitWeight').value);
+  if (v === 0) {
+    alert('製品の単重は0にできません。1に設定します。');
+    document.getElementById('unitWeight').value = 1;
+  }
+}
+
+function autoSetEndDate() {
+  const sd = document.getElementById('setStartDate').value;
+  if (!sd) return;
+  const p = sd.split('-');
+  const y = parseInt(p[0]);
+  const m = parseInt(p[1]);
+  const d = parseInt(p[2]);
+  startDate = new Date(y, m - 1, d);
+  endDate = new Date(y, m + 2, 0);
+  document.getElementById('setEndDate').value = dateKey(endDate);
+  render();
+}
+
+const today = new Date();
+let startDate = new Date(today);
+let endDate = new Date(today.getFullYear(), today.getMonth() + 3, today.getDate());
+let initialCumProd = 0;
+let initialMaterialInv = 0;
+let pageTitle = "4989507000 モーターギア生産予定表";
+
+let dataShipments = {};
+let dataProduction = {};
+let dataMaterialIn = {};
+let dataModified = false;
+let workDirHandle = null;
+let holidaySet = null;
+
+async function fetchHolidays(year) {
+  if (!holidaySet) holidaySet = new Set();
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    const res = await fetch(`https://date.nager.at/api/v3/PublicHolidays/${year}/JP`, { signal: controller.signal });
+    clearTimeout(timeout);
+    if (res.ok) {
+      const data = await res.json();
+      data.forEach(function(h) { holidaySet.add(h.date); });
+    }
+  } catch(e) {}
+}
+
+const DB_NAME = 'WorkDirDB';
+const DB_STORE = 'handles';
+
+function openDB() {
+  return new Promise(function(resolve, reject) {
+    const request = indexedDB.open(DB_NAME, 1);
+    request.onupgradeneeded = function(e) {
+      e.target.result.createObjectStore(DB_STORE);
+    };
+    request.onsuccess = function(e) { resolve(e.target.result); };
+    request.onerror = function(e) { reject(e.target.error); };
+  });
+}
+
+function saveDirHandle(handle) {
+  return openDB().then(function(db) {
+    return new Promise(function(resolve, reject) {
+      const tx = db.transaction(DB_STORE, 'readwrite');
+      tx.objectStore(DB_STORE).put(handle, 'workDir');
+      tx.oncomplete = function() { db.close(); resolve(); };
+      tx.onerror = function(e) { db.close(); reject(e.target.error); };
+    });
+  });
+}
+
+function loadDirHandle() {
+  return openDB().then(function(db) {
+    return new Promise(function(resolve, reject) {
+      const tx = db.transaction(DB_STORE, 'readonly');
+      const request = tx.objectStore(DB_STORE).get('workDir');
+      request.onsuccess = function(e) {
+        db.close();
+        resolve(request.result || null);
+      };
+      request.onerror = function(e) {
+        db.close();
+        reject(e.target.error);
+      };
+    });
+  }).catch(function() { return null; });
+}
+
+function isWeekend(d) {
+  const day = d.getDay();
+  return day === 0 || day === 6;
+}
+
+function isHoliday(d) {
+  const y = d.getFullYear(), m = d.getMonth() + 1, day = d.getDate();
+  const key = `${y}-${String(m).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+  if (holidaySet) return holidaySet.has(key);
+  const holidays = [
+    `${y}-01-01`, `${y}-01-12`, `${y}-02-11`, `${y}-02-23`, `${y}-03-20`,
+    `${y}-04-29`, `${y}-05-04`, `${y}-05-05`, `${y}-05-06`, `${y}-07-13`,
+    `${y}-08-10`, `${y}-08-11`, `${y}-08-14`, `${y}-09-21`, `${y}-09-22`,
+    `${y}-10-12`, `${y}-11-03`, `${y}-11-23`, `${y}-12-31`
+  ];
+  return holidays.includes(key);
+}
+
+function isWorkday(d) {
+  return !isWeekend(d) && !isHoliday(d);
+}
+
+function dateKey(d) {
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+function generateDates() {
+  const dates = [];
+  let d = new Date(startDate);
+  while (d <= endDate) {
+    dates.push(new Date(d));
+    d.setDate(d.getDate() + 1);
+  }
+  return dates;
+}
+
+function initData() {
+  // Does not clear existing data - data persists by date key
+}
+
+function calcInventory() {
+  const dates = generateDates();
+  const inv = {};
+  let cum = initialCumProd;
+  for (const d of dates) {
+    const k = dateKey(d);
+    cum += (dataProduction[k] || 0) - (dataShipments[k] || 0);
+    inv[k] = cum;
+  }
+  return inv;
+}
+
+function calcMaterial() {
+  const dates = generateDates();
+  const mat = {};
+  let val = initialMaterialInv;
+  for (const d of dates) {
+    const k = dateKey(d);
+    val = val - getMaterialPerUnit() * (dataProduction[k] || 0) + (dataMaterialIn[k] || 0);
+    mat[k] = val;
+  }
+  return mat;
+}
+
+function recalcFrom(dateStr) {
+  dataModified = true;
+  document.getElementById('saveStatus').textContent = '未保存';
+  renderRows();
+  renderSummary();
+  drawChart();
+}
+
+window.addEventListener('beforeunload', function(e) {
+  if (dataModified) {
+    e.preventDefault();
+    e.returnValue = '';
+  }
+});
+
+function navigateCell(e, row, col) {
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+  if (e.key === 'ArrowLeft') col--;
+  else if (e.key === 'ArrowRight') col++;
+  else if (e.key === 'ArrowUp' && row === 1) { row = 0; }
+  else if (e.key === 'ArrowUp' && row === 4) { row = 1; }
+  else if (e.key === 'ArrowDown' && row === 0) { row = 1; }
+  else if (e.key === 'ArrowDown' && row === 1) { row = 4; }
+  else return;
+  const dates = generateDates();
+  if (col < 0) col = dates.length - 1;
+  if (col >= dates.length) col = 0;
+  const input = e.target;
+  const dateStr = input.getAttribute('onchange').match(/'(\d{4}-\d{2}-\d{2})'/)[1];
+  const rowIdx = parseInt(input.getAttribute('onkeydown').match(/navigateCell\(event,(\d),/)[1]);
+  const currentVal = input.value;
+  if (rowIdx === 0) dataShipments[dateStr] = parseFloat(currentVal) || 0;
+  else if (rowIdx === 1) dataProduction[dateStr] = parseFloat(currentVal) || 0;
+  else if (rowIdx === 4) dataMaterialIn[dateStr] = parseFloat(currentVal) || 0;
+  renderRows();
+  renderSummary();
+  drawChart();
+  const tbody = document.getElementById('tbody');
+  const inputs = Array.from(tbody.querySelectorAll('input'));
+  const idx = row * dates.length + col;
+  if (idx >= 0 && idx < inputs.length) {
+    inputs[idx].focus();
+  }
+}
+
+function render() {
+  const dates = generateDates();
+  const table = document.getElementById('sched');
+  let html = '<thead><tr><th>項目</th>';
+  for (const d of dates) {
+    const cls = isHoliday(d) ? 'holiday' : (isWeekend(d) ? 'weekend' : '');
+    html += `<th class="${cls}">${d.getMonth()+1}/${d.getDate()}<br>${['日','月','火','水','木','金','土'][d.getDay()]}</th>`;
+  }
+  html += '</tr></thead><tbody id="tbody">';
+  html += '</tbody>';
+  table.innerHTML = html;
+
+  renderRows();
+  renderSummary();
+  drawChart();
+}
+
+function renderRows() {
+  const dates = generateDates();
+  const dataInv = calcInventory();
+  const dataMat = calcMaterial();
+  const tbody = document.getElementById('tbody');
+  let html = '';
+
+  html += '<tr><td class="row-label">納入数</td>';
+  for (let ci = 0; ci < dates.length; ci++) {
+    const k = dateKey(dates[ci]);
+    const v = dataShipments[k] || '';
+    const cls = v ? 'input-shipment' : '';
+    html += `<td><input type="number" class="${cls}" value="${v}" onkeydown="navigateCell(event,0,${ci})" onchange="editCell(0,'${k}',this.value)"></td>`;
+  }
+  html += '</tr>';
+
+  html += '<tr><td class="row-label">生産数</td>';
+  for (let ci = 0; ci < dates.length; ci++) {
+    const k = dateKey(dates[ci]);
+    const v = dataProduction[k] || '';
+    html += `<td><input type="number" class="input-production" value="${v}" onkeydown="navigateCell(event,1,${ci})" onchange="editCell(1,'${k}',this.value)"></td>`;
+  }
+  html += '</tr>';
+
+  html += '<tr><td class="row-label">在庫数</td>';
+  for (const d of dates) {
+const k = dateKey(d);
+     const v = dataInv[k] || '';
+     let invColor = '#000';
+     if ((dataInv[k] || 0) > 0) invColor = '#0d6efd';
+     else if ((dataInv[k] || 0) < 0) invColor = '#dc3545';
+     html += `<td><input type="number" class="input-inventory" value="${v}" readonly style="background:#f5f5f5;color:${invColor};"></td>`;
+  }
+  html += '</tr>';
+
+  html += '<tr><td class="row-label">材料在庫数量</td>';
+  for (const d of dates) {
+    const k = dateKey(d);
+    const v = dataMat[k] !== undefined ? dataMat[k].toFixed(1) : '';
+let color = '#000';
+     if (dataMat[k] > 0) color = '#084298';
+     else if (dataMat[k] < 0) color = '#a71d2a';
+    html += `<td><input type="number" step="0.1" value="${v}" readonly style="background:#f5f5f5;color:${color};"></td>`;
+  }
+  html += '</tr>';
+
+  html += '<tr><td class="row-label">材料入荷数量</td>';
+  for (let ci = 0; ci < dates.length; ci++) {
+    const k = dateKey(dates[ci]);
+    const v = dataMaterialIn[k] || '';
+    const cls = v ? 'input-material-in' : '';
+    html += `<td><input type="number" class="${cls}" value="${v}" onkeydown="navigateCell(event,4,${ci})" onchange="editCell(4,'${k}',this.value)"></td>`;
+  }
+  html += '</tr>';
+
+  tbody.innerHTML = html;
+}
+
+function editCell(row, dateStr, value) {
+  const v = parseFloat(value) || 0;
+  switch(row) {
+    case 0: dataShipments[dateStr] = v; break;
+    case 1: dataProduction[dateStr] = v; break;
+    case 4: dataMaterialIn[dateStr] = v; break;
+  }
+  recalcFrom(dateStr);
+}
+
+function renderSummary() {
+  const dates = generateDates();
+  let totalProd = 0;
+  let workdays = 0;
+  for (const d of dates) {
+    const k = dateKey(d);
+    const p = dataProduction[k] || 0;
+    totalProd += p;
+    if (p > 0) workdays++;
+  }
+  const dataInv = calcInventory();
+  const dataMat = calcMaterial();
+  const lastKey = dateKey(dates[dates.length - 1]);
+  const lastMat = dataMat[lastKey] || 0;
+  const lastInv = dataInv[lastKey] || 0;
+  document.getElementById('summary').innerHTML =
+    `期間: ${dateKey(startDate)} 〜 ${dateKey(endDate)} (${dates.length}日 / 稼働日${workdays}日) | ` +
+    `総生産数: ${totalProd.toLocaleString()}個 | ` +
+    `最終在庫数: ${lastInv.toLocaleString()}個 | ` +
+    `最終材料在庫: ${lastMat.toFixed(1)} kg | ` +
+    `開始在庫数: ${initialCumProd.toLocaleString()}個 | ` +
+    `開始材料在庫: ${initialMaterialInv.toFixed(1)} kg`;
+}
+
+function niceNum(range, round) {
+  if (range <= 0) return 1;
+  const exp = Math.floor(Math.log10(range));
+  const frac = range / Math.pow(10, exp);
+  let nice;
+  if (round) {
+    if (frac < 1.5) nice = 1;
+    else if (frac < 3) nice = 2;
+    else if (frac < 7) nice = 5;
+    else nice = 10;
+  } else {
+    if (frac <= 1) nice = 1;
+    else if (frac <= 2) nice = 2;
+    else if (frac <= 5) nice = 5;
+    else nice = 10;
+  }
+  return nice * Math.pow(10, exp);
+}
+
+function drawChart() {
+  const dates = generateDates();
+  const dataInv = calcInventory();
+  const dataMat = calcMaterial();
+  const invValues = dates.map(d => dataInv[dateKey(d)] || 0);
+  const matValues = dates.map(d => dataMat[dateKey(d)] || 0);
+
+  drawSingleChart('chartInv', invValues, '#198754', dates);
+  drawSingleChart('chartMat', matValues, '#0d6efd', dates);
+}
+
+function drawSingleChart(canvasId, values, color, dates) {
+  const canvas = document.getElementById(canvasId);
+  canvas.width = Math.max(800, dates.length * 8);
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width;
+  const H = canvas.height;
+  const pad = { top: 15, right: 20, bottom: 40, left: 70 };
+  const chartW = W - pad.left - pad.right;
+  const chartH = H - pad.top - pad.bottom;
+
+  ctx.clearRect(0, 0, W, H);
+
+  let minV = Math.min(...values);
+  let maxV = Math.max(...values);
+  if (minV > 0) minV = 0;
+  if (maxV < 0) maxV = 0;
+  if (minV === maxV) { maxV += 1; }
+  const range = niceNum(maxV - minV, false);
+  const step = niceNum(range / 5, true);
+  minV = Math.floor(minV / step) * step;
+  maxV = Math.ceil(maxV / step) * step;
+  if (minV === maxV) { maxV += step; }
+
+  const toX = i => pad.left + (i / (dates.length - 1 || 1)) * chartW;
+  const toY = v => pad.top + chartH - ((v - minV) / (maxV - minV)) * chartH;
+
+  ctx.strokeStyle = '#ddd';
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 5; i++) {
+    const y = pad.top + (i / 5) * chartH;
+    ctx.beginPath();
+    ctx.moveTo(pad.left, y);
+    ctx.lineTo(W - pad.right, y);
+    ctx.stroke();
+   const val = maxV - (i / 5) * (maxV - minV);
+     const displayVal = Math.round(val * 10) / 10;
+     ctx.fillStyle = '#666';
+     ctx.font = '10px sans-serif';
+     ctx.textAlign = 'right';
+     ctx.fillText(Number.isInteger(displayVal) ? displayVal.toLocaleString() : displayVal.toLocaleString(undefined, {maximumFractionDigits: 1}), pad.left - 5, y + 3);
+  }
+
+  const yZero = toY(0);
+  if (yZero >= pad.top && yZero <= pad.top + chartH) {
+    ctx.strokeStyle = '#333';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([5, 3]);
+    ctx.beginPath();
+    ctx.moveTo(pad.left, yZero);
+    ctx.lineTo(W - pad.right, yZero);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  const xStep = Math.max(1, Math.floor(dates.length / 10));
+  ctx.fillStyle = '#666';
+  ctx.font = '10px sans-serif';
+  ctx.textAlign = 'center';
+  for (let i = 0; i < dates.length; i += xStep) {
+    const d = dates[i];
+    const x = toX(i);
+    ctx.fillText(`${d.getMonth()+1}/${d.getDate()}`, x, H - pad.bottom + 15);
+  }
+
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  for (let i = 0; i < values.length; i++) {
+    const x = toX(i);
+    const y = toY(values[i]);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+}
+
+function extendCalendar(days) {
+  endDate.setDate(endDate.getDate() + days);
+  initData();
+  const prod = parseInt(document.getElementById('batchProd').value) || 0;
+  const weekend = document.getElementById('batchWeekend').value;
+  const dates = generateDates();
+  for (const d of dates) {
+    const k = dateKey(d);
+    if (dataProduction[k] !== undefined) continue;
+    const day = d.getDay();
+    if (isHoliday(d)) {
+      dataProduction[k] = 0;
+    } else if (day === 0 || day === 6) {
+      if (weekend === 'stop') dataProduction[k] = 0;
+      else if (weekend === 'sat' && day === 6) dataProduction[k] = prod;
+      else if (weekend === 'both') dataProduction[k] = prod;
+    } else {
+      dataProduction[k] = prod;
+    }
+  }
+  render();
+}
+
+async function startCalendar() {
+  const sd = document.getElementById('setStartDate').value;
+  const ed = document.getElementById('setEndDate').value;
+  if (sd) { const p = sd.split('-'); startDate = new Date(parseInt(p[0]), parseInt(p[1])-1, parseInt(p[2])); }
+  if (ed) { const p = ed.split('-'); endDate = new Date(parseInt(p[0]), parseInt(p[1])-1, parseInt(p[2])); }
+  initialCumProd = parseInt(document.getElementById('setProdInv').value) || 0;
+  initialMaterialInv = parseFloat(document.getElementById('setMatInv').value) || 0;
+  const overwrite = document.getElementById('overwriteData').checked;
+  initData();
+  await fetchHolidays(startDate.getFullYear());
+  if (startDate.getFullYear() !== endDate.getFullYear()) {
+    await fetchHolidays(endDate.getFullYear());
+  }
+  const prod = parseInt(document.getElementById('batchProd').value) || 0;
+  const weekend = document.getElementById('batchWeekend').value;
+  const shiftProd = document.getElementById('shiftProd').checked;
+  const shipment = parseInt(document.getElementById('batchShipment').value) || 0;
+  const weekendShipment = document.getElementById('batchWeekendShipment').value;
+  const dates = generateDates();
+  for (const d of dates) {
+    const k = dateKey(d);
+    const day = d.getDay();
+    if (prod === 0 && overwrite) {
+      delete dataProduction[k];
+    } else if (prod > 0) {
+      if (!overwrite && dataProduction[k] !== undefined) {}
+      else {
+        const shiftDay = shiftProd ? (day + 6) % 7 : day;
+        const checkDate = shiftProd ? new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1) : d;
+        if (isHoliday(checkDate)) {
+          dataProduction[k] = 0;
+        } else if (shiftDay === 0 || shiftDay === 6) {
+          if (weekend === 'stop') dataProduction[k] = 0;
+          else if (weekend === 'sat' && shiftDay === 6) dataProduction[k] = prod;
+          else if (weekend === 'both') dataProduction[k] = prod;
+        } else {
+          dataProduction[k] = prod;
+        }
+      }
+    }
+    if (shipment === 0 && overwrite) {
+      delete dataShipments[k];
+    } else if (shipment > 0) {
+      if (!overwrite && dataShipments[k] !== undefined) {}
+      else {
+        if (isHoliday(d)) {
+          dataShipments[k] = 0;
+        } else if (day === 0 || day === 6) {
+          if (weekendShipment === 'stop') dataShipments[k] = 0;
+          else if (weekendShipment === 'sat' && day === 6) dataShipments[k] = shipment;
+          else if (weekendShipment === 'both') dataShipments[k] = shipment;
+        } else {
+          dataShipments[k] = shipment;
+        }
+      }
+    }
+  }
+  const startKey = dateKey(startDate);
+  dataProduction[startKey] = 0;
+  dataShipments[startKey] = 0;
+  dataModified = true;
+  document.getElementById('saveStatus').textContent = '未保存';
+  render();
+}
+
+function applyBatch() {
+  const bs = document.getElementById('batchStart').value;
+  const be = document.getElementById('batchEnd').value;
+  const prod = parseInt(document.getElementById('batchProd').value) || 0;
+  const weekend = document.getElementById('batchWeekend').value;
+  const shiftProd = document.getElementById('shiftProd').checked;
+  if (!bs || !be) { alert('期間を選択してください'); return; }
+  const p1 = bs.split('-'); const start = new Date(parseInt(p1[0]), parseInt(p1[1])-1, parseInt(p1[2]));
+  const p2 = be.split('-'); const end = new Date(parseInt(p2[0]), parseInt(p2[1])-1, parseInt(p2[2]));
+  const dates = generateDates();
+  for (const d of dates) {
+    if (d >= start && d <= end) {
+      const k = dateKey(d);
+      const day = d.getDay();
+      const shiftDay = shiftProd ? (day + 6) % 7 : day;
+      const checkDate = shiftProd ? new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1) : d;
+      if (isHoliday(checkDate)) {
+        dataProduction[k] = 0;
+      } else if (shiftDay === 0 || shiftDay === 6) {
+        if (weekend === 'stop') dataProduction[k] = 0;
+        else if (weekend === 'sat' && shiftDay === 6) dataProduction[k] = prod;
+        else if (weekend === 'both') dataProduction[k] = prod;
+      } else {
+        dataProduction[k] = prod;
+      }
+    }
+  }
+  const startKey = dateKey(startDate);
+  dataProduction[startKey] = 0;
+  dataShipments[startKey] = 0;
+  calcInventory();
+  calcMaterial();
+  dataModified = true;
+  document.getElementById('saveStatus').textContent = '未保存';
+  render();
+}
+
+function applyBatchShipment() {
+  const bs = document.getElementById('batchStart').value;
+  const be = document.getElementById('batchEnd').value;
+  const shipment = parseInt(document.getElementById('batchShipment').value) || 0;
+  const weekend = document.getElementById('batchWeekendShipment').value;
+  if (!bs || !be) { alert('期間を選択してください'); return; }
+  const p1 = bs.split('-'); const start = new Date(parseInt(p1[0]), parseInt(p1[1])-1, parseInt(p1[2]));
+  const p2 = be.split('-'); const end = new Date(parseInt(p2[0]), parseInt(p2[1])-1, parseInt(p2[2]));
+  const dates = generateDates();
+  for (const d of dates) {
+    if (d >= start && d <= end) {
+      const k = dateKey(d);
+      const day = d.getDay();
+      if (isHoliday(d)) {
+        dataShipments[k] = 0;
+      } else if (day === 0 || day === 6) {
+        if (weekend === 'stop') dataShipments[k] = 0;
+        else if (weekend === 'sat' && day === 6) dataShipments[k] = shipment;
+        else if (weekend === 'both') dataShipments[k] = shipment;
+      } else {
+        dataShipments[k] = shipment;
+      }
+    }
+  }
+  const startKey = dateKey(startDate);
+  dataShipments[startKey] = 0;
+  calcInventory();
+  calcMaterial();
+  dataModified = true;
+  document.getElementById('saveStatus').textContent = '未保存';
+  render();
+}
+
+function deleteBatchShipment() {
+  const bs = document.getElementById('batchStart').value;
+  const be = document.getElementById('batchEnd').value;
+  if (!bs || !be) { alert('期間を選択してください'); return; }
+  const p1 = bs.split('-'); const start = new Date(parseInt(p1[0]), parseInt(p1[1])-1, parseInt(p1[2]));
+  const p2 = be.split('-'); const end = new Date(parseInt(p2[0]), parseInt(p2[1])-1, parseInt(p2[2]));
+  const dates = generateDates();
+  for (const d of dates) {
+    if (d >= start && d <= end) {
+      const k = dateKey(d);
+      delete dataShipments[k];
+    }
+  }
+  calcInventory();
+  calcMaterial();
+  dataModified = true;
+  document.getElementById('saveStatus').textContent = '未保存';
+  render();
+}
+
+function deleteBatchProduction() {
+  const bs = document.getElementById('batchStart').value;
+  const be = document.getElementById('batchEnd').value;
+  if (!bs || !be) { alert('期間を選択してください'); return; }
+  const p1 = bs.split('-'); const start = new Date(parseInt(p1[0]), parseInt(p1[1])-1, parseInt(p1[2]));
+  const p2 = be.split('-'); const end = new Date(parseInt(p2[0]), parseInt(p2[1])-1, parseInt(p2[2]));
+  const dates = generateDates();
+  for (const d of dates) {
+    if (d >= start && d <= end) {
+      const k = dateKey(d);
+      delete dataProduction[k];
+    }
+  }
+  calcInventory();
+  calcMaterial();
+  dataModified = true;
+  document.getElementById('saveStatus').textContent = '未保存';
+  render();
+}
+
+async function init() {
+  document.getElementById('setStartDate').value = dateKey(startDate);
+  autoSetEndDate();
+  initData();
+  await fetchHolidays(startDate.getFullYear());
+  if (startDate.getFullYear() !== endDate.getFullYear()) {
+    await fetchHolidays(endDate.getFullYear());
+  }
+  render();
+  loadWorkDirState();
+  navigator.storage.persist().catch(function(){});
+}
+
+async function exportData() {
+  const title = document.getElementById('titleInput').value || '生産予定表';
+  const defaultName = `${title}.json`;
+  const dates = generateDates();
+  const dataInv = calcInventory();
+  const dataMat = calcMaterial();
+  const data = {
+    title: title,
+    startDate: dateKey(startDate),
+    endDate: dateKey(endDate),
+    initialCumProd: initialCumProd,
+    initialMaterialInv: initialMaterialInv,
+    unitWeight: parseFloat(document.getElementById('unitWeight').value) || 9.7,
+    rows: []
+  };
+  for (const d of dates) {
+    const k = dateKey(d);
+    data.rows.push({
+      date: k,
+      shipment: dataShipments[k] || 0,
+      production: dataProduction[k] || 0,
+      inventory: dataInv[k] || 0,
+      material: Math.round((dataMat[k] || 0) * 10) / 10,
+      materialIn: dataMaterialIn[k] || 0
+    });
+  }
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+
+  if (window.showSaveFilePicker) {
+    let options = {
+      suggestedName: defaultName,
+      types: [{ description: 'JSON File', accept: { 'application/json': ['.json'] } }]
+    };
+    if (workDirHandle) {
+      options.startIn = workDirHandle;
+    }
+    try {
+      let handle = await window.showSaveFilePicker(options);
+      const writable = await handle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      dataModified = false;
+      document.getElementById('saveStatus').textContent = '';
+      return;
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+    }
+  }
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = defaultName;
+  a.click();
+  URL.revokeObjectURL(url);
+  dataModified = false;
+  document.getElementById('saveStatus').textContent = '';
+}
+
+function exportExcel() {
+  const title = document.getElementById('titleInput').value || '生産予定表';
+  const dates = generateDates();
+  const dataInv = calcInventory();
+  const dataMat = calcMaterial();
+
+  let html = '<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><style>*{margin:0;padding:0;box-sizing:border-box;}body{font-family:Meiryo UI,MS PGothic,sans-serif;padding:10px;background:#f5f5f5;}h1{font-size:18px;text-align:center;margin-bottom:10px;}.table-wrapper{overflow-x:auto;border:1px solid #ccc;background:#fff;}table{border-collapse:collapse;white-space:nowrap;}th,td{border:none;padding:0;font-size:11px;text-align:center;min-width:56px;height:24px;}th{background:#e0e0e0;font-weight:bold;border-bottom:1px solid #ccc;}th:first-child,td:first-child{position:sticky;left:0;z-index:3;background:#e8e8e8;font-weight:bold;min-width:80px;border-right:1px solid #ccc;}th:first-child{z-index:4;}.weekend{background:#fff3cd;}.holiday{background:#f8d7da;}.summary{margin-top:10px;margin-bottom:10px;padding:8px;background:#fff;border:1px solid #ccc;font-size:12px;}.charts-container{display:flex;gap:10px;margin-top:10px;}.chart-wrapper{flex:1;padding:10px;background:#fff;border:1px solid #ccc;text-align:center;}.chart-wrapper canvas{max-width:100%;}</style></head><body>';
+
+  html += '<h1>' + title + '</h1>';
+  html += '<div class="table-wrapper">';
+  html += '<table>';
+  html += '<thead><tr><th>項目</th>';
+  for (const d of dates) {
+    const cls = isHoliday(d) ? 'holiday' : (isWeekend(d) ? 'weekend' : '');
+    html += '<th class="' + cls + '">' + (d.getMonth()+1) + '/' + d.getDate() + '<br>' + ['日','月','火','水','木','金','土'][d.getDay()] + '</th>';
+  }
+  html += '</tr></thead>';
+  html += '<tbody>';
+
+  const shipmentData = dates.map(d => dataShipments[dateKey(d)] || 0);
+  const productionData = dates.map(d => dataProduction[dateKey(d)] || 0);
+  const invData = dates.map(d => dataInv[dateKey(d)] || 0);
+  const matData = dates.map(d => Math.round((dataMat[dateKey(d)] || 0) * 10) / 10);
+  const matInData = dates.map(d => dataMaterialIn[dateKey(d)] || 0);
+
+  const rows = [
+    { label: '納入数', data: shipmentData, cls: 'input-shipment' },
+    { label: '生産数', data: productionData, cls: 'input-production' },
+    { label: '在庫数', data: invData, cls: 'input-inventory' },
+    { label: '材料在庫数量(kg)', data: matData, cls: 'input-material' },
+    { label: '材料入荷数量(kg)', data: matInData, cls: 'input-material-in' }
+  ];
+
+  for (const row of rows) {
+    html += '<tr><td class="row-label">' + row.label + '</td>';
+    for (let i = 0; i < dates.length; i++) {
+      let color = '';
+      if (row.cls === 'input-shipment') color = 'color:#d4a017;font-weight:bold;';
+      else if (row.cls === 'input-production') color = 'color:#198754;';
+      else if (row.cls === 'input-inventory') {
+        color = 'color:' + (invData[i] > 0 ? '#0d6efd' : (invData[i] < 0 ? '#dc3545' : '#000')) + ';background:#f5f5f5;';
+      }
+      else if (row.cls === 'input-material') color = 'color:#6f42c1;background:#f5f5f5;';
+      else if (row.cls === 'input-material-in') color = 'color:#d4a017;font-weight:bold;';
+      html += '<td style="border:1px solid #ddd;' + color + '">' + (row.data[i] || '') + '</td>';
+    }
+    html += '</tr>';
+  }
+
+  html += '</tbody></table></div>';
+
+  const summary = document.getElementById('summary').innerHTML;
+  html += '<div class="summary">' + summary + '</div>';
+
+  html += '<div class="charts-container">';
+  html += '<div class="chart-wrapper"><div style="font-size:13px;font-weight:bold;margin-bottom:4px;">在庫数</div><img src="' + document.getElementById('chartInv').toDataURL() + '" style="max-width:100%;"/></div>';
+  html += '<div class="chart-wrapper"><div style="font-size:13px;font-weight:bold;margin-bottom:4px;">材料在庫数量</div><img src="' + document.getElementById('chartMat').toDataURL() + '" style="max-width:100%;"/></div>';
+  html += '</div>';
+  html += '</body></html>';
+
+  const blob = new Blob([html], { type: 'text/html' });
+  const defaultName = title + '.html';
+
+  if (window.showSaveFilePicker) {
+    let options = {
+      suggestedName: defaultName,
+      types: [{ description: 'HTML File', accept: { 'text/html': ['.html'] } }]
+    };
+    if (workDirHandle) options.startIn = workDirHandle;
+    try {
+      const handle = window.showSaveFilePicker(options);
+      const writable = handle.then(function(h) { return h.createWritable(); });
+      writable.then(function(w) { return w.write(blob).then(function() { return w.close(); }); });
+      return;
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+    }
+  }
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = defaultName;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+async function importData() {
+  if (dataModified && !confirm('未保存の変更があります。続行しますか？')) return;
+  if (window.showOpenFilePicker) {
+    let options = {
+      types: [{ description: 'JSON File', accept: { 'application/json': ['.json'] } }],
+      multiple: false
+    };
+    if (workDirHandle) {
+      options.startIn = workDirHandle;
+    }
+    try {
+      const [fileHandle] = await window.showOpenFilePicker(options);
+      const file = await fileHandle.getFile();
+      const text = await file.text();
+      await parseImportData(text);
+      dataModified = false;
+      document.getElementById('saveStatus').textContent = '';
+      return;
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+      alert('インポートに失敗しました: ' + e.message);
+      return;
+    }
+  }
+
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.json';
+  input.onchange = function(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      parseImportData(e.target.result);
+      dataModified = false;
+      document.getElementById('saveStatus').textContent = '';
+    };
+    reader.readAsText(file);
+  };
+  input.click();
+}
+
+async function selectWorkDir() {
+  if (!window.showDirectoryPicker) {
+    alert('このブラウザはフォルダ選択に対応していません。ChromeまたはEdgeをお使いください。');
+    return;
+  }
+  try {
+    workDirHandle = await window.showDirectoryPicker();
+    document.getElementById('workDirLabel').innerHTML = '&#128193; ' + workDirHandle.name;
+    localStorage.setItem('workDirName', workDirHandle.name);
+    await saveDirHandle(workDirHandle);
+    try {
+      await navigator.storage.persist();
+    } catch(e) {}
+  } catch (e) {
+    if (e.name === 'AbortError') {
+      workDirHandle = null;
+      localStorage.removeItem('workDirName');
+      document.getElementById('workDirLabel').innerHTML = '';
+      try { await loadDirHandle().then(function() { openDB().then(function(db) { db.transaction(DB_STORE, 'readwrite').objectStore(DB_STORE).delete('workDir'); }); }); } catch(err) {}
+      return;
+    }
+    if (e.name !== 'AbortError') {
+      alert('フォルダ選択に失敗しました: ' + e.message);
+    }
+  }
+}
+
+async function loadWorkDirState() {
+  const savedName = localStorage.getItem('workDirName');
+  if (savedName) {
+    try {
+      workDirHandle = await loadDirHandle();
+      if (workDirHandle) {
+        document.getElementById('workDirLabel').innerHTML = '&#128193; ' + workDirHandle.name;
+        return;
+      }
+    } catch(e) {}
+    if (savedName) {
+      document.getElementById('workDirLabel').innerHTML = '&#128193; ' + savedName;
+    }
+  }
+}
+
+async function parseImportData(text) {
+  try {
+    dataShipments = {};
+    dataProduction = {};
+    dataMaterialIn = {};
+    const data = JSON.parse(text);
+    if (data.title) document.getElementById('titleInput').value = data.title;
+    if (data.startDate) { const p = data.startDate.split('-'); startDate = new Date(parseInt(p[0]), parseInt(p[1])-1, parseInt(p[2])); }
+    if (data.endDate) { const p = data.endDate.split('-'); endDate = new Date(parseInt(p[0]), parseInt(p[1])-1, parseInt(p[2])); }
+    if (data.initialCumProd !== undefined) initialCumProd = data.initialCumProd;
+    if (data.initialMaterialInv !== undefined) initialMaterialInv = data.initialMaterialInv;
+    if (data.unitWeight !== undefined) document.getElementById('unitWeight').value = data.unitWeight;
+    document.getElementById('setStartDate').value = dateKey(startDate);
+    document.getElementById('setEndDate').value = dateKey(endDate);
+    document.getElementById('setProdInv').value = initialCumProd;
+    document.getElementById('setMatInv').value = initialMaterialInv;
+    initData();
+    if (data.rows) {
+      for (const r of data.rows) {
+        const k = r.date;
+        dataShipments[k] = r.shipment || 0;
+        dataProduction[k] = r.production || 0;
+        dataMaterialIn[k] = r.materialIn || 0;
+      }
+    }
+    render();
+  } catch (err) {
+    alert('インポートに失敗しました: ' + err.message);
+  }
+}
+
+init();
+</script>
+</body>
+</html>
