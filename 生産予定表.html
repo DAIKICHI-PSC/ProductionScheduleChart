@@ -80,7 +80,7 @@ td input.input-warn { color: red !important; font-weight: bold; }
 </div>
 <div class="batch-edit">
 <div class="settings-inner">
-<label>期間開始: <input type="date" id="batchStart"></label>
+<label>期間開始: <input type="date" id="batchStart" onchange="autoSetBatchEnd()"></label>
 <label>期間終了: <input type="date" id="batchEnd"></label>
 <button class="btn-start" onclick="applyBatchShipment()" style="background:#0d6efd;">納入数一括変更</button>
 <button class="btn-start" onclick="deleteBatchShipment()" style="background:#dc3545;">納入数一括削除</button>
@@ -98,6 +98,8 @@ td input.input-warn { color: red !important; font-weight: bold; }
 <option value="both">土日納入</option>
 </select>
 </label>
+<label>検索文字: <input type="text" id="searchShipmentInput" style="width:100px;padding:4px 8px;font-size:13px;"></label>
+<button class="btn-start" onclick="replaceBatchShipment()" style="background:#fd7e14;">一括置換</button>
 </div>
 </div>
 <div class="batch-edit" style="background:#f4f9ff;">
@@ -111,6 +113,8 @@ td input.input-warn { color: red !important; font-weight: bold; }
 </select>
 </label>
 <label style="display:inline-flex;align-items:center;gap:2px;"><input type="checkbox" id="shiftProd" checked>シフト</label>
+<label>検索文字: <input type="text" id="searchProductionInput" style="width:100px;padding:4px 8px;font-size:13px;"></label>
+<button class="btn-start" onclick="replaceBatchProduction()" style="background:#fd7e14;">一括置換</button>
 </div>
 </div>
 <div class="unit-weight-block">
@@ -150,6 +154,16 @@ function autoSetEndDate() {
   endDate = new Date(y, m + 2, 0);
   document.getElementById('setEndDate').value = dateKey(endDate);
   render();
+}
+
+function autoSetBatchEnd() {
+  const bs = document.getElementById('batchStart').value;
+  if (!bs) return;
+  const be = document.getElementById('batchEnd').value;
+  if (be && be >= bs) return;
+  const p = bs.split('-');
+  const last = new Date(parseInt(p[0]), parseInt(p[1]), 0);
+  document.getElementById('batchEnd').value = dateKey(last);
 }
 
 const today = new Date();
@@ -747,6 +761,54 @@ function deleteBatchProduction() {
   render();
 }
 
+function replaceBatchShipment() {
+  const search = document.getElementById('searchShipmentInput').value.trim();
+  if (!search) { alert('納入数行の検索文字を入力してください'); return; }
+  const newVal = parseFloat(document.getElementById('batchShipment').value) || 0;
+  const dates = generateDates();
+  let count = 0;
+  for (const d of dates) {
+    const k = dateKey(d);
+    if (dataShipments[k] === undefined) continue;
+    if (String(dataShipments[k]) === search || parseFloat(search) === dataShipments[k]) {
+      dataShipments[k] = newVal;
+      count++;
+    }
+  }
+  const startKey = dateKey(startDate);
+  dataShipments[startKey] = 0;
+  calcInventory();
+  calcMaterial();
+  dataModified = true;
+  document.getElementById('saveStatus').textContent = '未保存';
+  render();
+  alert(count + '件を「' + newVal + '」に置換しました');
+}
+
+function replaceBatchProduction() {
+  const search = document.getElementById('searchProductionInput').value.trim();
+  if (!search) { alert('生産数行の検索文字を入力してください'); return; }
+  const newVal = parseFloat(document.getElementById('batchProd').value) || 0;
+  const dates = generateDates();
+  let count = 0;
+  for (const d of dates) {
+    const k = dateKey(d);
+    if (dataProduction[k] === undefined) continue;
+    if (String(dataProduction[k]) === search || parseFloat(search) === dataProduction[k]) {
+      dataProduction[k] = newVal;
+      count++;
+    }
+  }
+  const startKey = dateKey(startDate);
+  dataProduction[startKey] = 0;
+  calcInventory();
+  calcMaterial();
+  dataModified = true;
+  document.getElementById('saveStatus').textContent = '未保存';
+  render();
+  alert(count + '件を「' + newVal + '」に置換しました');
+}
+
 async function init() {
   document.getElementById('setStartDate').value = dateKey(startDate);
   autoSetEndDate();
@@ -828,7 +890,7 @@ function exportExcel() {
   let html = '<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><style>*{margin:0;padding:0;box-sizing:border-box;}body{font-family:Meiryo UI,MS PGothic,sans-serif;padding:10px;background:#f5f5f5;}h1{font-size:18px;text-align:center;margin-bottom:10px;}.table-wrapper{overflow-x:auto;border:1px solid #ccc;background:#fff;}table{border-collapse:collapse;white-space:nowrap;}th,td{border:none;padding:0;font-size:11px;text-align:center;min-width:56px;height:24px;}th{background:#e0e0e0;font-weight:bold;border-bottom:1px solid #ccc;}th:first-child,td:first-child{position:sticky;left:0;z-index:3;background:#e8e8e8;font-weight:bold;min-width:80px;border-right:1px solid #ccc;}th:first-child{z-index:4;}.weekend{background:#fff3cd;}.holiday{background:#f8d7da;}.summary{margin-top:10px;margin-bottom:10px;padding:8px;background:#fff;border:1px solid #ccc;font-size:12px;}.charts-container{display:flex;gap:10px;margin-top:10px;}.chart-wrapper{flex:1;padding:10px;background:#fff;border:1px solid #ccc;text-align:center;}.chart-wrapper canvas{max-width:100%;}</style></head><body>';
 
   html += '<h1>' + title + '</h1>';
-  html += '<div class="table-wrapper">';
+  html += '<div style="display:flex;align-items:flex-start;gap:10px;"><div class="table-wrapper" style="flex:1;min-width:0;">';
   html += '<table>';
   html += '<thead><tr><th>項目</th>';
   for (const d of dates) {
@@ -870,13 +932,14 @@ function exportExcel() {
 
   html += '</tbody></table></div>';
 
+  html += '<div style="width:55%;flex-shrink:0;display:flex;flex-direction:column;gap:10px;">';
+  html += '<div class="chart-wrapper"><div style="font-size:13px;font-weight:bold;margin-bottom:4px;">在庫数</div><img src="' + document.getElementById('chartInv').toDataURL() + '" style="max-width:100%;"/></div>';
+  html += '<div class="chart-wrapper"><div style="font-size:13px;font-weight:bold;margin-bottom:4px;">材料在庫数量</div><img src="' + document.getElementById('chartMat').toDataURL() + '" style="max-width:100%;"/></div>';
+  html += '</div></div>';
+
   const summary = document.getElementById('summary').innerHTML;
   html += '<div class="summary">' + summary + '</div>';
 
-  html += '<div class="charts-container">';
-  html += '<div class="chart-wrapper"><div style="font-size:13px;font-weight:bold;margin-bottom:4px;">在庫数</div><img src="' + document.getElementById('chartInv').toDataURL() + '" style="max-width:100%;"/></div>';
-  html += '<div class="chart-wrapper"><div style="font-size:13px;font-weight:bold;margin-bottom:4px;">材料在庫数量</div><img src="' + document.getElementById('chartMat').toDataURL() + '" style="max-width:100%;"/></div>';
-  html += '</div>';
   html += '</body></html>';
 
   const blob = new Blob([html], { type: 'text/html' });

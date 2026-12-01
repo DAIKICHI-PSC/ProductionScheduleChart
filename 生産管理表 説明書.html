@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>生産予定表ツール 説明書</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Meiryo UI', 'MS PGothic', sans-serif; padding: 20px; background: #f5f5f5; color: #333; line-height: 1.8; }
+h1 { text-align: center; margin-bottom: 20px; font-size: 24px; color: #198754; }
+h2 { font-size: 20px; color: #0d6efd; margin: 25px 0 10px; border-bottom: 2px solid #0d6efd; padding-bottom: 5px; }
+h3 { font-size: 16px; color: #198754; margin: 15px 0 8px; }
+.container { max-width: 1000px; margin: 0 auto; background: #fff; padding: 30px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+table { border-collapse: collapse; width: 100%; margin: 10px 0; }
+th, td { border: 1px solid #ddd; padding: 8px 12px; text-align: left; }
+th { background: #e8f0fe; font-weight: bold; }
+tr:nth-child(even) { background: #f8f9fa; }
+.step { background: #f8f9fa; padding: 12px 15px; margin: 8px 0; border-left: 4px solid #0d6efd; border-radius: 0 4px 4px 0; }
+.step-num { font-weight: bold; color: #0d6efd; }
+.note { background: #fff3cd; padding: 12px 15px; border-left: 4px solid #ffc107; margin: 10px 0; border-radius: 0 4px 4px 0; }
+.tip { background: #d1e7dd; padding: 12px 15px; border-left: 4px solid #198754; margin: 10px 0; border-radius: 0 4px 4px 0; }
+.warn { background: #f8d7da; padding: 12px 15px; border-left: 4px solid #dc3545; margin: 10px 0; border-radius: 0 4px 4px 0; }
+ul, ol { margin: 10px 0 10px 20px; }
+li { margin: 5px 0; }
+.color-box { display: inline-block; width: 20px; height: 20px; vertical-align: middle; border: 1px solid #ccc; margin-right: 5px; border-radius: 3px; }
+.btn { display: inline-block; padding: 3px 10px; border-radius: 4px; color: #fff; font-size: 13px; font-weight: bold; margin: 2px; }
+</style>
+</head>
+<body>
+<div class="container">
+
+<h1>生産予定表ツール 説明書</h1>
+
+<h2>1. はじめに</h2>
+<p>このツールは、製品の生産・納入・在庫・材料在庫を日次で管理するためのWebアプリケーションです。ブラウザ上で動作し、基本的にはインターネット接続は不要です（祝日データの自動取得にはインターネット接続が必要です）。</p>
+
+<h3>使い方</h3>
+<p>ブラウザで <code>生産予定表.html</code> を開くだけで起動します。</p>
+
+<h2>2. 画面の構成</h2>
+<p>画面上から以下の順に配置されています：</p>
+<ol>
+<li><strong>タイトル</strong> － クリックして編集可能</li>
+<li><strong>カレンダー（テーブル）</strong> － 日次の生産・納入・在庫データ</li>
+<li><strong>グラフ</strong> － 在庫数と材料在庫の推移（0基準、破線で0線表示）</li>
+<li><strong>サマリー</strong> － 期間中の合計・最終値</li>
+<li><strong>設定ブロック</strong> － カレンダー設定・一括変更・納入数・生産数・製品の単重・データ読み込み・データ書き込み・表示用HTML出力・作業フォルダ選択</li>
+</ol>
+
+<h3>設定ブロックの色分け</h3>
+<table>
+<tr><th>ブロック</th><th>背景色</th><th>説明</th></tr>
+<tr><td>カレンダー設定</td><td><span class="color-box" style="background:#fff4f4;"></span>薄い赤</td><td>開始日・終了日・初期値の設定</td></tr>
+<tr><td>一括変更（期間）</td><td><span class="color-box" style="background:#fff4ff;"></span>薄い紫</td><td>期間指定・一括変更・一括削除ボタン</td></tr>
+<tr><td>納入数・生産数</td><td><span class="color-box" style="background:#f4f9ff;"></span>薄い青</td><td>納入数・生産数の値と土日モード</td></tr>
+<tr><td>製品の単重</td><td><span class="color-box" style="background:#f4fff4;"></span>薄い緑</td><td>製品の1個あたりの重量</td></tr>
+</table>
+
+<h2>3. 初めての使い方</h2>
+
+<div class="step">
+<p><span class="step-num">ステップ1：</span>開始日を設定</p>
+<p>開始日を変更すると、終了日が自動的に「開始日から2ヶ月後の最終日」に設定され、カレンダーも即座に更新されます。初期表示では「本日」を開始日に、約3ヶ月先までが表示されます。</p>
+</div>
+
+<div class="step">
+<p><span class="step-num">ステップ2：</span>初期値を入力</p>
+<ul>
+<li><strong>開始在庫数</strong>：開始日時点での在庫数を「個」で入力</li>
+<li><strong>開始材料在庫</strong>：開始日時点での材料在庫を「kg」で入力</li>
+<li><strong>製品の単重</strong>：製品の1個あたりの重量を「g」で入力（デフォルト：1g）</li>
+</ul>
+</div>
+
+<div class="step">
+<p><span class="step-num">ステップ3：</span>生産数と納入数を設定</p>
+<ul>
+<li><strong>生産数</strong>：1日あたりの生産数を入力</li>
+<li><strong>納入数</strong>：1日あたりの納入数を入力</li>
+<li><strong>土日モード</strong>：土曜日・日曜日の扱いを選択（生産・納入それぞれ独立して設定可能）</li>
+<li><strong>シフト</strong>：生産数のみ、空欄になる日を1日後にずらすチェックボックス（デフォルトでオン）</li>
+</ul>
+</div>
+
+<div class="step">
+<p><span class="step-num">ステップ4：</span>「カレンダー設定」ボタンを押す</p>
+<p>設定された値に基づいて、カレンダーの生産数・納入数が自動入力されます。</p>
+</div>
+
+<div class="step">
+<p><span class="step-num">ステップ5：</span>必要に応じて手動で調整</p>
+<p>カレンダーの各セルをクリックして、日ごとに値を調整できます。</p>
+</div>
+
+<h2>4. テーブルの見方</h2>
+<table>
+<tr><th>行</th><th>説明</th><th>色</th></tr>
+<tr><td>納入数</td><td>その日の納入数。入力可能。カーソルキーで移動可能。</td><td><span class="color-box" style="background:#d4a017;"></span>橙色</td></tr>
+<tr><td>生産数</td><td>その日の生産数。入力可能。カーソルキーで移動可能。</td><td><span class="color-box" style="background:#198754;"></span>緑色</td></tr>
+<tr><td>在庫数</td><td>自動計算（開始在庫 + 累計生産 - 累計納入）。入力不可。</td><td>正：青 / 0：黒 / 負：赤</td></tr>
+<tr><td>材料在庫数量</td><td>自動計算（開始材料在庫 - 累計消費 + 累計入荷）。入力不可。</td><td>正：濃青 / 0：黒 / 負：濃赤</td></tr>
+<tr><td>材料入荷数量</td><td>その日の材料入荷量（kg）。入力可能。カーソルキーで移動可能。</td><td><span class="color-box" style="background:#d4a017;"></span>橙色</td></tr>
+</table>
+
+<h3>カレンダーの色分け</h3>
+<table>
+<tr><th>背景色</th><th>意味</th></tr>
+<tr><td><span class="color-box" style="background:#fff3cd;"></span>黄色</td><td>土曜日・日曜日</td></tr>
+<tr><td><span class="color-box" style="background:#f8d7da;"></span>赤色</td><td>祝日</td></tr>
+</table>
+
+<div class="note">
+<strong>祝日データ：</strong>祝日はNager.Date API（<code>https://date.nager.at/api/v3/PublicHolidays/{年}/JP</code>）から自動取得します。国民の休日・振替休日・月曜祝日も正しく反映されます。APIに接続できない場合は、組み込みの祝日リストが使用されます（月曜祝日は固定日付のためずれる場合があります）。インターネット接続が必要です。
+</div>
+
+<h2>5. 機能の詳細</h2>
+
+<h3>5.1 カレンダー設定</h3>
+<p>開始日・終了日・初期値を設定し、<span class="btn" style="background:#198754;">カレンダー設定</span> ボタンを押すと、生産数・納入数が自動入力されます。</p>
+
+<p><strong>自動期間設定：</strong></p>
+<p>開始日を変更すると、終了日が自動的に「開始日から2ヶ月後の最終日」に設定され、カレンダーも即座に更新されます。</p>
+
+<p><strong>上書きチェックボックスについて：</strong></p>
+<p>チェックボックスの名称は「既存データ（納入数・生産数・材料入荷数量）を上書き」で、上書きの対象は納入数・生産数・材料入荷数量です。</p>
+<ul>
+<li><strong>チェックなし（デフォルト）</strong>：既に値が入っている日はそのままで、新しい日のみ自動入力</li>
+<li><strong>チェックあり</strong>：全期間の既存データ（納入数・生産数・材料入荷数量）を上書きして自動入力</li>
+</ul>
+
+<p><strong>納入数・生産数が0の場合：</strong></p>
+<ul>
+<li>上書きチェックが<strong>オフ</strong>：何も起こりません</li>
+<li>上書きチェックが<strong>オン</strong>：カレンダー内の対応するデータ（納入数または生産数）が全期間分削除されます</li>
+</ul>
+
+<div class="note">
+<strong>注意：</strong>上書きチェックを入れた場合、それまでに入力していたデータが上書きされます。必要なデータは事前にデータ書き込みで保存してください。
+</div>
+
+<h3>5.2 土日モード</h3>
+<p>土曜日・日曜日・祝日の扱いを3つのモードから選択できます。生産と納入でそれぞれ独立して設定可能です。</p>
+<table>
+<tr><th>モード</th><th>説明</th></tr>
+<tr><td>土日停止</td><td>土日祝日はすべて0（納入・生産なし）</td></tr>
+<tr><td>土曜日生産 / 土曜日納入</td><td>土曜日のみ設定値通り、日曜日・祝日は0</td></tr>
+<tr><td>土日生産 / 土日納入</td><td>土日どちらも設定値通り（祝日は0）</td></tr>
+</table>
+
+<h3>5.3 シフト機能（生産数のみ）</h3>
+<p>生産数のブロックに「シフト」チェックボックスがあります（デフォルトでオン）。チェックを入れると、空欄になる日（土日・祝日）が1日後にずらされます。</p>
+
+<div class="step">
+<p><span class="step-num">例：</span>土日停止モード + シフトチェックあり</p>
+<ul>
+<li>通常：土曜日・日曜日が空欄</li>
+<li>シフトあり：日曜日・月曜日が空欄</li>
+</ul>
+</div>
+
+<div class="note">
+<strong>注意：</strong>シフト機能は生産数のみ有効です。納入数には適用されません。
+</div>
+
+<h3>5.4 一括変更</h3>
+<p>指定した期間内の生産数または納入数を一括で変更できます。</p>
+
+<p><strong>期間終了の自動設定：</strong>「期間開始」で日付を選択したとき、「期間終了」が未設定、または「期間開始」より前の日付だった場合は、期間終了が「期間開始の月の最終日」に自動設定されます。期間終了が期間開始以降の日付だった場合は、入力済みの値がそのまま維持されます。この挙動は「期間開始／期間終了」を使うすべての一括操作（一括変更・一括削除）に共通します。</p>
+
+<div class="step">
+<p><span class="step-num">手順：</span></p>
+<ol>
+<li>「期間開始」と「期間終了」で対象期間を選択</li>
+<li>変更したい値を「生産数」または「納入数」に入力</li>
+<li>土日モードを選択</li>
+<li>（生産数のみ）シフトチェックボックスを必要に応じてチェック</li>
+<li><span class="btn" style="background:#198754;">生産数一括変更</span> または <span class="btn" style="background:#0d6efd;">納入数一括変更</span> ボタンを押す</li>
+</ol>
+</div>
+
+<div class="note">
+<strong>注意：</strong>一括変更後も、開始日の生産数と納入数は常に0にリセットされます。また、祝日にはデータは入力されません。
+</div>
+
+<p><strong>一括置換（検索文字）：</strong>「納入数」「生産数」それぞれのブロックにある「検索文字」欄に置き換えたい元の数値を入力し、<span class="btn" style="background:#fd7e14;">一括置換</span> ボタンを押すと、その数値と一致するセルを、同じブロックの「納入数／生産数」欄に入力中の数値へまとめて置き換えます。</p>
+<ul>
+<li>対象は「期間開始／期間終了」ではなく、カレンダー全体の期間です</li>
+<li>入力した検索文字と完全に一致する数値（文字列または数値として一致）が置き換わります</li>
+<li>置換後、開始日の値は常に0にリセットされます</li>
+<li>何件置き換わったかダイアログに表示されます</li>
+</ul>
+
+<h3>5.5 一括削除</h3>
+<p>指定した期間内の生産数または納入数を削除（空に）できます。</p>
+
+<div class="step">
+<p><span class="step-num">手順：</span></p>
+<ol>
+<li>「期間開始」と「期間終了」で対象期間を選択</li>
+<li><span class="btn" style="background:#dc3545;">納入数一括削除</span> または <span class="btn" style="background:#dc3545;">生産数一括削除</span> ボタンを押す</li>
+</ol>
+</div>
+
+<div class="note">
+<strong>注意：</strong>削除は元に戻せません。削除前にデータ書き込みでバックアップを取ることを推奨します。
+</div>
+
+<h3>5.6 製品の単重</h3>
+<p>製品の1個あたりの重量（g）を設定します。この値は材料在庫の計算に使用されます。</p>
+<ul>
+<li>値を変更すると、即座に材料在庫が再計算されます</li>
+<li>0を入力するとエラーとなり、1に強制変更されます</li>
+</ul>
+
+<h3>5.7 材料在庫の管理</h3>
+<p>材料在庫が不足する（負になる）予定日がグラフで確認できます。材料在庫が負になる前に、材料入荷数量を入力して補充を計画してください。</p>
+
+<div class="tip">
+<strong>ヒント：</strong>材料在庫数量の行が赤色になっている日は、材料が不足している状態です。その日までに材料入荷数量を入力して補充してください。
+</div>
+
+<h3>5.8 グラフ</h3>
+<p>在庫数と材料在庫数量の推移をグラフで表示します。これらのグラフは「表示用HTML出力」でも表の右側に縦２列で出力されます。</p>
+<ul>
+<li>Y軸の基準は常に0です</li>
+<li>0の位置が黒の破線で表示されます</li>
+<li>値が正の場合は0線より上、負の場合は0線より下にプロットされます</li>
+</ul>
+
+<h3>5.9 作業フォルダ選択</h3>
+<p><span class="btn" style="background:#198754;">作業フォルダ選択</span> ボタンを押してフォルダを選択すると、データ読み込み・データ書き込みのダイアログがそのフォルダから開きます。選択したフォルダ名がボタンの横に表示されます。</p>
+<p>選択したフォルダは自動的に保存され、次回起動時にも自動で復元されます。</p>
+<p>ダイアログでキャンセルボタンを押すと、保存されているフォルダ設定が解除され、画面の表示も消去されます。</p>
+
+<div class="warn">
+<strong>注意：</strong><code>生産予定表.html</code>をネットワークドライブ（ネットワークフォルダ）に保存して実行した場合は、ブラウザのセキュリティ制限により、作業フォルダの設定と保存が機能しません。ローカルフォルダ（PC内のドライブ）に保存して使用してください。
+</div>
+
+<h3>5.10 キーボード操作</h3>
+<p>カレンダーの「納入数」「生産数」「材料入荷数量」のセルで、カーソルキーを使ってセル間を移動できます。</p>
+<table>
+<tr><th>キー</th><th>動作</th></tr>
+<tr><td>← →</td><td>左右のセルに移動（行内のみ、端を超えると反対側へループ）</td></tr>
+<tr><td>↑ ↓</td><td>以下の行間で移動</td></tr>
+</table>
+
+<p><strong>上下移動のルーティング：</strong></p>
+<ul>
+<li>納入数 ↓ → 生産数 ↑</li>
+<li>生産数 ↓ → 材料入荷数量 ↑</li>
+</ul>
+
+<div class="tip">
+<strong>ヒント：</strong>数値を入力した直後もカーソルキーで移動できます。数値は自動的に保存されます。
+</div>
+
+<h2>6. データの保存と読み込み</h2>
+
+<h3>6.1 データ書き込み（保存）</h3>
+<p><span class="btn" style="background:#dc3545;">データ書き込み</span> ボタンを押すと、現在のデータがJSONファイルとして保存されます。</p>
+<ul>
+<li>ファイル名はタイトルと同じになります</li>
+<li>作業フォルダを選択している場合は、そのフォルダからダイアログが開きます</li>
+<li>作業フォルダは起動時に自動復元されます</li>
+</ul>
+
+<h3>6.2 データ読み込み</h3>
+<p><span class="btn" style="background:#0d6efd;">データ読み込み</span> ボタンを押して、保存したJSONファイルを選択すると、データが復元されます。</p>
+<ul>
+<li>作業フォルダを選択している場合は、そのフォルダからダイアログが開きます</li>
+<li>作業フォルダは起動時に自動復元されます</li>
+</ul>
+
+<div class="warn">
+<strong>注意：</strong>データ読み込み時は、現在のデータはすべてクリアされた上で、読み込んだファイルのデータが反映されます。読み込む前に現在のデータをデータ書き込みで保存してください。
+</div>
+
+<h3>6.3 未保存データ警告</h3>
+<p>カレンダー設定やデータの編集・一括変更を行うと、データは「未保存」となり、画面下部に「未保存」と表示されます。データ読み込みを実行した際、未保存の変更がある場合は確認ダイアログが表示されます。</p>
+<p>ダイアログで「キャンセル」を選択すると操作が中止され、「OK」を選択すると操作が継続します。データ書き込み（保存）またはデータ読み込みを実行すると、「未保存」の表示が消えます。</p>
+
+<div class="warn">
+<strong>注意：</strong>ブラウザのウィンドウ・タブを閉じる際の警告ダイアログは、<code>file://</code>プロトコルでは動作しない場合があります。「未保存」の表示を確認して、必要なデータを必ずデータ書き込みで保存してください。
+</div>
+
+<h3>6.4 表示用HTML出力</h3>
+<p><span class="btn" style="background:#0d6efd;">表示用HTML出力</span> ボタンを押すと、カレンダーデータをHTMLファイルとして出力します。出力したファイルをブラウザで開くと、メイン画面と同じレイアウトで閲覧できます。</p>
+<ul>
+<li>カレンダー：項目（納入数・生産数・在庫数・材料在庫数量・材料入荷数量）を行、日付を列にした表形式（メイン画面と同じスタイル）</li>
+<li>グラフ：表の右側に縦２列で配置（上が在庫数、下が材料在庫数量）</li>
+<li>サマリー：在庫数・材料在庫数量の最大・最小・最終値をグラフの下に表示</li>
+<li>背景色：祝日＝赤色、土曜日・日曜日＝黄色</li>
+<li>各項目の色分け：納入数（茶色太字）・生産数（緑）・在庫数（正＝青／負＝赤）・材料在庫数量（紫）・材料入荷数量（茶色太字）</li>
+<li>フォント：Meiryo UI / MS Pゴシック</li>
+<li>値が0の場合は空白として出力されます</li>
+<li>出力ファイルは <code>.html</code> 拡張子を使用してください</li>
+</ul>
+
+<div class="tip">
+<strong>ヒント：</strong>定期的にデータ書き込みでバックアップを取ることを推奨します。
+</div>
+
+<h2>7. よくある質問</h2>
+
+<h3>Q: 開始日の在庫数が開始在庫数と一致しません。</h3>
+<p>A: 開始日の生産数と納入数は常に0に設定されるため、開始日の在庫数は開始在庫数と一致します。一致しない場合は、カレンダー設定を再度実行してください。</p>
+
+<h3>Q: カレンダーの期間を延長したいです。</h3>
+<p>A: 開始日を変更すると、終了日が自動で更新されます。手動で終了日を変更することもできます。</p>
+
+<h3>Q: 特定の日のみ生産数を変更したいです。</h3>
+<p>A: カレンダーの「生産数」の行の該当するセルをクリックして直接入力してください。</p>
+
+<h3>Q: シフト機能はどういう時に使いますか？</h3>
+<p>A: 土曜日生産・日曜日停止のスケジュールを、日曜日生産・月曜日停止にずらしたい場合などに便利です。祝日も一緒にずらされます。デフォルトでオンになっています。不要な場合はチェックを外してください。</p>
+
+<h3>Q: 納入数・生産数を0にするとどうなりますか？</h3>
+<p>A: 上書きチェックがオフの場合は何も起こりません。オンの場合、カレンダー内の対応するデータが全期間分削除されます。</p>
+
+<h3>Q: 複数の製品の生産計画を管理できますか？</h3>
+<p>A: 1つの画面で1つの製品の計画を管理します。複数の製品を管理する場合は、タイトルを変更してそれぞれ別ファイルでデータ書き込みしてください。</p>
+
+<h2>8. 対応ブラウザ</h2>
+<ul>
+<li>Google Chrome（推奨）</li>
+<li>Microsoft Edge（推奨）</li>
+<li>Mozilla Firefox</li>
+<li>Apple Safari</li>
+</ul>
+
+<h2>9. トラブルシューティング</h2>
+
+<div class="warn">
+<strong>日付がずれる場合：</strong>ブラウザのシステム時刻が正しいか確認してください。本ツールはローカルタイムゾーンで日付を処理しています。
+</div>
+
+<div class="warn">
+<strong>データが消えた場合：</strong>ページを更新するとデータは消えます。必ず「データ書き込み」で保存してください。
+</div>
+
+<div class="note">
+<strong>データ読み込みが失敗する場合：</strong>JSONファイルが破損している可能性があります。別のバックアップファイルから試してください。
+</div>
+
+</div>
+</body>
+</html>
